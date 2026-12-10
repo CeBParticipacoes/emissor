@@ -27,14 +27,15 @@ export interface ContractRepository {
   saveWithInstallments(
     contract: Contract,
     installments: Installment[],
+    customer?: Customer,
   ): Promise<void>;
+
   save(contract: Contract): Promise<void>;
 }
 
 export interface InstallmentRepository {
   findByContract(contractId: string): Promise<Installment[]>;
   findByCoraInvoiceId(coraInvoiceId: string): Promise<Installment | null>;
-
   findPendingDueUntil(limit: Date): Promise<Installment[]>;
   save(installment: Installment): Promise<void>;
 }

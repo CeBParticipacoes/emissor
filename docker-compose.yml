@@ -16,6 +16,22 @@ services:
       timeout: 3s
       retries: 10
 
+  db-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: emissor_test
+      POSTGRES_PASSWORD: emissor_test
+      POSTGRES_DB: emissor_test
+    ports:
+      - "5434:5432"
+    volumes:
+      - db_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U emissor_test -d emissor_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   api:
     build: ./backend
     restart: unless-stopped
@@ -28,8 +44,8 @@ services:
       db:
         condition: service_healthy
     volumes:
-      # Certificado e chave do Cora ficam fora do repositório. Somente leitura.
       - ${CORA_CERT_DIR:-./certs}:/certs:ro
 
 volumes:
   db_data:
+  db_test_data:

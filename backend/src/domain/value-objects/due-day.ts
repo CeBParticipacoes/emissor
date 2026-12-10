@@ -1,9 +1,5 @@
 import { DomainError } from '../errors/domain-error.js';
 
-/**
- * Dia do mês em que as parcelas vencem (1 a 31).
- * Se o mês não tem esse dia (31 em fevereiro), usa o último dia do mês.
- */
 export class DueDay {
   private constructor(readonly day: number) {}
 

@@ -1,4 +1,7 @@
+
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+
 import {
   CONTRACT_REPOSITORY,
   CUSTOMER_REPOSITORY,
@@ -6,6 +9,11 @@ import {
   type CustomerRepository,
 } from '../ports/repositories.js';
 import { CLOCK, type Clock } from '../ports/clock.js';
+import { Customer } from '../../domain/entities/customer.js';
+import { Contract } from '../../domain/entities/contract.js';
+import { Installment } from '../../domain/entities/installment.js';
+import { Document } from '../../domain/value-objects/document.js';
+import { calculateInstallmentSchedule } from '../../domain/services/installment-schedule-calculator.js';
 
 export interface CreateContractInput {
   customer: { name: string; document: string; email: string };
@@ -22,19 +30,77 @@ export interface CreateContractInput {
 @Injectable()
 export class CreateContractUseCase {
   constructor(
-    @Inject(CUSTOMER_REPOSITORY) private readonly customers: CustomerRepository,
-    @Inject(CONTRACT_REPOSITORY) private readonly contracts: ContractRepository,
-    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(CUSTOMER_REPOSITORY)
+    private readonly customers: CustomerRepository,
+    @Inject(CONTRACT_REPOSITORY)
+    private readonly contracts: ContractRepository,
+    @Inject(CLOCK)
+    private readonly clock: Clock,
   ) {}
 
-  async execute(_input: CreateContractInput): Promise<{ contractId: string }> {
-    // TODO:
-    // 1. Document.parse(input.customer.document) → valida CPF/CNPJ.
-    // 2. customers.findByDocument(); se não existir, cria e salva.
-    // 3. calculateInstallmentSchedule(...) → lista de parcelas.
-    // 4. Para cada parcela: new Installment(randomUUID(), ..., status 'PENDING', idempotencyKey: randomUUID()).
-    // 5. contracts.saveWithInstallments(contract, installments).
-    // Escreva primeiro o teste com repositórios fake em memória.
-    throw new Error('TODO: CreateContractUseCase');
+  async execute(input: CreateContractInput): Promise<{ contractId: string }> {
+    const document = Document.parse(input.customer.document);
+    const now = this.clock.now();
+
+    let customer = await this.customers.findByDocument(document.value);
+    let newCustomer: Customer | undefined;
+
+    if (!customer) {
+      customer = new Customer(
+        randomUUID(),
+        input.customer.name,
+        document.value,
+        document.type,
+        input.customer.email,
+        now,
+      );
+
+      newCustomer = customer;
+    }
+
+    const contractId = randomUUID();
+
+    const contract = new Contract(
+      contractId,
+      customer.id,
+      input.description,
+      input.totalAmountCents,
+      input.installmentsCount,
+      input.dueDay,
+      input.firstDueDate,
+      input.finePercent,
+      input.interestMonthlyPercent,
+      'ACTIVE',
+      input.createdByUserId,
+      now,
+    );
+
+    const schedule = calculateInstallmentSchedule({
+      totalAmountCents: input.totalAmountCents,
+      installmentsCount: input.installmentsCount,
+      dueDay: input.dueDay,
+      firstDueDate: input.firstDueDate,
+    });
+
+    const installments = schedule.map(
+      (scheduledInstallment) =>
+        new Installment(
+          randomUUID(),
+          contractId,
+          scheduledInstallment.number,
+          scheduledInstallment.amountCents,
+          scheduledInstallment.dueDate,
+          'PENDING',
+          randomUUID(),
+        ),
+    );
+
+    await this.contracts.saveWithInstallments(
+      contract,
+      installments,
+      newCustomer,
+    );
+
+    return { contractId };
   }
 }
