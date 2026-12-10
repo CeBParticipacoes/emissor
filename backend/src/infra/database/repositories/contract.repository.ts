@@ -3,10 +3,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 
 import { Contract } from '../../../domain/entities/contract.js';
+import type { Customer } from '../../../domain/entities/customer.js';
 import type { ContractRepository } from '../../../application/ports/repositories.js';
 import type { Installment } from '../../../domain/entities/installment.js';
 
 import { ContractOrmEntity } from '../entities/contract.entity.js';
+import { CustomerOrmEntity } from '../entities/customer.entity.js';
 import { InstallmentOrmEntity } from '../entities/installment.entity.js';
 import { toInstallmentOrm } from '../mappers/installment.mapper.js';
 import {
@@ -43,10 +45,16 @@ export class TypeOrmContractRepository implements ContractRepository {
   async saveWithInstallments(
     contract: Contract,
     installments: Installment[],
+    customer?: Customer,
   ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
+      const customerRepository = manager.getRepository(CustomerOrmEntity);
       const contractRepository = manager.getRepository(ContractOrmEntity);
       const installmentRepository = manager.getRepository(InstallmentOrmEntity);
+
+      if (customer) {
+        await customerRepository.save(this.toCustomerOrm(customer));
+      }
 
       await contractRepository.save(this.toOrm(contract));
 
@@ -87,6 +95,17 @@ export class TypeOrmContractRepository implements ContractRepository {
       status: contract.status,
       createdBy: contract.createdBy,
       createdAt: contract.createdAt,
+    });
+  }
+
+  private toCustomerOrm(customer: Customer): CustomerOrmEntity {
+    return Object.assign(new CustomerOrmEntity(), {
+      id: customer.id,
+      name: customer.name,
+      documentValue: customer.documentValue,
+      documentType: customer.documentType,
+      email: customer.email,
+      createdAt: customer.createdAt,
     });
   }
 }

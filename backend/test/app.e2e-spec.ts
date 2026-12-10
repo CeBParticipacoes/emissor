@@ -22,7 +22,10 @@ describe('Health endpoint (e2e)', () => {
       .get('/health')
       .expect(200);
 
-    expect(response.body).toEqual({ status: 'ok' });
+    expect(response.body).toEqual({
+      status: 'ok',
+      time: expect.any(String),
+    });
   });
 
   afterEach(async () => {
